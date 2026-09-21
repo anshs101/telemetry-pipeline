@@ -1,0 +1,54 @@
+# OpenTelemetry Collector config.
+#
+# A "collector" sits between apps and wherever telemetry ultimately lives.
+# It has three jobs, always in this order:
+#   receivers  -> how telemetry gets IN (from the app, over OTLP)
+#   processors -> what happens to it in transit (here: just batching)
+#   exporters  -> where it goes OUT (Jaeger for viewing, console for
+#                 raw inspection while you're learning)
+#
+# This is the real, production-shaped version of "collect logs and traces" --
+# not a script, but a dedicated, horizontally-scalable service. Production
+# systems (including OccamsHub's own platform) run collectors like this at
+# scale, often as a fleet of agents plus a central gateway tier.
+
+receivers:
+  otlp:
+    protocols:
+      grpc:
+        endpoint: 0.0.0.0:4317
+      http:
+        endpoint: 0.0.0.0:4318
+
+processors:
+  batch:
+    # Buffers spans/metrics for a short window before forwarding them,
+    # rather than sending one network call per event. This is the same
+    # idea as Kafka producer batching in app.py -- batching is a recurring
+    # theme in every real-time system, because per-event network calls
+    # don't scale.
+    timeout: 5s
+
+exporters:
+  debug:
+    verbosity: normal
+
+  otlp/jaeger:
+    endpoint: jaeger:4317
+    tls:
+      insecure: true
+
+service:
+  pipelines:
+    traces:
+      receivers: [otlp]
+      processors: [batch]
+      exporters: [debug, otlp/jaeger]
+    metrics:
+      receivers: [otlp]
+      processors: [batch]
+      exporters: [debug]
+    logs:
+      receivers: [otlp]
+      processors: [batch]
+      exporters: [debug]

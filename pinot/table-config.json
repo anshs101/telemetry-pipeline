@@ -1,0 +1,33 @@
+{
+  "tableName": "telemetry_events",
+  "tableType": "REALTIME",
+
+  "segmentsConfig": {
+    "timeColumnName": "event_ts",
+    "schemaName": "telemetry_events",
+    "replicasPerPartition": "1",
+    "retentionTimeUnit": "DAYS",
+    "retentionTimeValue": "3"
+  },
+
+  "tenants": {},
+
+  "tableIndexConfig": {
+    "loadMode": "MMAP",
+
+    "_comment_streamConfigs": "This block is the entire reason a REALTIME table exists: it tells Pinot's servers to act as a continuously-running Kafka consumer, ingesting new records within seconds of being produced -- as opposed to an OFFLINE table, which only ingests from periodic batch jobs. This is what 'real-time OLAP' actually means in practice.",
+    "streamConfigs": {
+      "streamType": "kafka",
+      "stream.kafka.topic.name": "telemetry-events",
+      "stream.kafka.broker.list": "kafka:9092",
+      "stream.kafka.consumer.type": "lowlevel",
+      "stream.kafka.consumer.prop.auto.offset.reset": "smallest",
+      "stream.kafka.consumer.factory.class.name": "org.apache.pinot.plugin.stream.kafka20.KafkaConsumerFactory",
+      "stream.kafka.decoder.class.name": "org.apache.pinot.plugin.inputformat.json.JSONMessageDecoder",
+      "realtime.segment.flush.threshold.rows": "1000",
+      "realtime.segment.flush.threshold.time": "1h"
+    }
+  },
+
+  "metadata": {}
+}

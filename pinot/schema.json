@@ -1,0 +1,28 @@
+{
+  "schemaName": "telemetry_events",
+
+  "_comment_dimensions": "Dimensions are columns you FILTER and GROUP BY -- categorical fields, not numbers you aggregate.",
+  "dimensionFieldSpecs": [
+    { "name": "service_name", "dataType": "STRING" },
+    { "name": "endpoint",     "dataType": "STRING" },
+    { "name": "method",       "dataType": "STRING" },
+    { "name": "status",       "dataType": "STRING" },
+    { "name": "error_type",   "dataType": "STRING", "defaultNullValue": "NONE" },
+    { "name": "trace_id",     "dataType": "STRING" }
+  ],
+
+  "_comment_metrics": "Metrics are the numeric columns you actually SUM/AVG/COUNT over -- Pinot indexes these differently from dimensions for fast aggregation.",
+  "metricFieldSpecs": [
+    { "name": "latency_ms", "dataType": "DOUBLE" }
+  ],
+
+  "_comment_datetime": "Pinot requires exactly one dateTime column per table -- this is what powers time-bucketed queries like 'errors per minute'.",
+  "dateTimeFieldSpecs": [
+    {
+      "name": "event_ts",
+      "dataType": "LONG",
+      "format": "1:MILLISECONDS:EPOCH",
+      "granularity": "1:MILLISECONDS"
+    }
+  ]
+}

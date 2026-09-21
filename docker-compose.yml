@@ -1,0 +1,78 @@
+version: "3.8"
+
+services:
+  # ---- Messaging backbone: Kafka needs Zookeeper for coordination ----
+  zookeeper:
+    image: confluentinc/cp-zookeeper:7.5.0
+    environment:
+      ZOOKEEPER_CLIENT_PORT: 2181
+      ZOOKEEPER_TICK_TIME: 2000
+
+  kafka:
+    image: confluentinc/cp-kafka:7.5.0
+    depends_on:
+      - zookeeper
+    ports:
+      - "9092:9092"
+      - "29092:29092"
+    environment:
+      KAFKA_BROKER_ID: 1
+      KAFKA_ZOOKEEPER_CONNECT: zookeeper:2181
+      KAFKA_LISTENER_SECURITY_PROTOCOL_MAP: PLAINTEXT:PLAINTEXT,PLAINTEXT_HOST:PLAINTEXT
+      KAFKA_ADVERTISED_LISTENERS: PLAINTEXT://kafka:9092,PLAINTEXT_HOST://localhost:29092
+      KAFKA_LISTENERS: PLAINTEXT://0.0.0.0:9092,PLAINTEXT_HOST://0.0.0.0:29092
+      KAFKA_OFFSETS_TOPIC_REPLICATION_FACTOR: 1
+      KAFKA_AUTO_CREATE_TOPICS_ENABLE: "true"
+
+  # ---- Apache Pinot cluster: controller (brains), broker (query router), server (storage) ----
+  pinot-controller:
+    image: apachepinot/pinot:1.1.0
+    command: StartController -zkAddress zookeeper:2181
+    depends_on:
+      - zookeeper
+    ports:
+      - "9000:9000"
+
+  pinot-broker:
+    image: apachepinot/pinot:1.1.0
+    command: StartBroker -zkAddress zookeeper:2181
+    depends_on:
+      - pinot-controller
+    ports:
+      - "8099:8099"
+
+  pinot-server:
+    image: apachepinot/pinot:1.1.0
+    command: StartServer -zkAddress zookeeper:2181
+    depends_on:
+      - pinot-broker
+
+  # ---- Trace viewer: lets you SEE the traces your app emits, not just count them ----
+  jaeger:
+    image: jaegertracing/all-in-one:1.57
+    ports:
+      - "16686:16686"   # Jaeger UI
+      - "4317:4317"     # OTLP gRPC (used internally by the collector below)
+
+  # ---- OpenTelemetry Collector: receives telemetry from the app, fans it out ----
+  otel-collector:
+    image: otel/opentelemetry-collector-contrib:0.96.0
+    command: ["--config=/etc/otel-collector-config.yaml"]
+    volumes:
+      - ./otel-collector/otel-collector-config.yaml:/etc/otel-collector-config.yaml
+    depends_on:
+      - jaeger
+    ports:
+      - "4318:4318"     # OTLP HTTP (the app sends traces/metrics here)
+
+  # ---- The demo application itself ----
+  app:
+    build: ./app
+    depends_on:
+      - kafka
+      - otel-collector
+    ports:
+      - "5000:5000"
+    environment:
+      OTEL_EXPORTER_OTLP_ENDPOINT: http://otel-collector:4318
+      KAFKA_BOOTSTRAP_SERVERS: kafka:9092
